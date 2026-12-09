@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_URL } from '../context/AuthContext.jsx';
 import { 
   Container, Typography, Box, Grid, Card, CardContent, Chip, 
   Button, CircularProgress, Alert, Tab, Tabs, Paper, Stack, Divider, 
@@ -15,7 +16,6 @@ import Diversity3RoundedIcon from '@mui/icons-material/Diversity3Rounded';
 import SearchIcon from '@mui/icons-material/Search';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 // --- Job Color Helper ---
 const getJobTypeColor = (jobType) => {

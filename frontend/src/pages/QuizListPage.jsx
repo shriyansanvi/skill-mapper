@@ -5,10 +5,9 @@ import {
   Box, CircularProgress, Alert, Chip 
 } from '@mui/material';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, API_URL } from '../context/AuthContext.jsx';
 import QuizIcon from '@mui/icons-material/Quiz';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 function QuizListPage() {
   const { token } = useAuth();

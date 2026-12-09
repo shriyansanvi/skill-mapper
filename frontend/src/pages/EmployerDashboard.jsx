@@ -5,7 +5,7 @@ import {
   Grid, Card, CardContent, Chip, Tabs, Tab, MenuItem, Container, Avatar, Divider, Paper, Snackbar,
   Dialog, DialogTitle, DialogContent, DialogActions, Stack 
 } from '@mui/material';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, API_URL } from '../context/AuthContext.jsx';
 import WorkIcon from '@mui/icons-material/Work';
 import PersonIcon from '@mui/icons-material/Person';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
@@ -20,7 +20,6 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import QuizIcon from '@mui/icons-material/Quiz';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 function EmployerDashboard() {
   const { token, logout } = useAuth(); 

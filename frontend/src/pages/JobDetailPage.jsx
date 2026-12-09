@@ -3,9 +3,8 @@ import { Typography, Container, Box, CircularProgress, Alert, Paper, Button, Chi
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import WorkIcon from '@mui/icons-material/Work';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, API_URL } from '../context/AuthContext.jsx';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 const getJobTypeColor = (jobType) => {
   switch (jobType) {

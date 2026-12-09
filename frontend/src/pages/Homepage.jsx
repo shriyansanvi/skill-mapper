@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_URL } from '../context/AuthContext.jsx';
 import { Typography, Container, Button, Box, Card, CardContent, Chip, CircularProgress, Alert } from '@mui/material';
 import { Link } from 'react-router-dom';
 import Slider from "react-slick";
@@ -16,7 +17,6 @@ import WorkIcon from '@mui/icons-material/Work';
 import GroupIcon from '@mui/icons-material/Group';
 
 // API URL
-const API_URL = 'http://127.0.0.1:8000';
 
 // --- Hero Carousel Data ---
 const carouselItems = [

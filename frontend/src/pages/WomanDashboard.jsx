@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, API_URL } from '../context/AuthContext.jsx';
 import { 
   Button, Box, Typography, Alert, CircularProgress, Chip, TextField, 
   Grid, Card, CardMedia, CardContent, Avatar, Divider, Paper, Stack, Container
@@ -15,7 +15,6 @@ import VerifiedIcon from '@mui/icons-material/Verified';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 function WomanDashboard() {
   const { token } = useAuth();

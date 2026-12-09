@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_URL } from '../context/AuthContext.jsx';
 import { 
   Button, TextField, Box, Typography, Alert, CircularProgress, 
   Autocomplete, Chip, Stepper, Step, StepLabel, Paper, Grid 
 } from '@mui/material';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 const steps = ['Personal Information', 'Experience & Bio', 'Select Skills'];
 

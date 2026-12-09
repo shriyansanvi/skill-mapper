@@ -5,11 +5,10 @@ import {
   Container, Typography, Box, Button, Card, CardContent, Radio, 
   RadioGroup, FormControlLabel, FormControl, CircularProgress, Alert, Paper, Divider 
 } from '@mui/material';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, API_URL } from '../context/AuthContext.jsx';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 
-const API_URL = 'http://127.0.0.1:8000';
 
 function TakeQuizPage() {
   const { quizId } = useParams();
