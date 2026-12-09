@@ -7,6 +7,19 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 // Axios instance with base URL — import this in every page instead of raw axios
 export const api = axios.create({ baseURL: API_URL });
 
+// Read the token at request time. Registered once at module level so it is in
+// place before any child component's first fetch (child effects run before the
+// provider's own effects, so an interceptor added in useEffect would be late).
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('access_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// DRF puts permission/throttle messages in `detail` and our views use `error`.
+export const apiErrorMessage = (err, fallback) =>
+  err?.response?.data?.detail || err?.response?.data?.error || fallback;
+
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
@@ -20,15 +33,6 @@ export const AuthProvider = ({ children }) => {
     try { return jwtDecode(t).is_employer ?? false; } catch { return false; }
   });
   const [loading, setLoading] = useState(false);
-
-  // Attach token to every request automatically
-  useEffect(() => {
-    const interceptor = api.interceptors.request.use((config) => {
-      if (token) config.headers.Authorization = `Bearer ${token}`;
-      return config;
-    });
-    return () => api.interceptors.request.eject(interceptor);
-  }, [token]);
 
   // Auto-logout when token expires
   useEffect(() => {

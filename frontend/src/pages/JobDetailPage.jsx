@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Typography, Container, Box, CircularProgress, Alert, Paper, Button, Chip } from '@mui/material';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import WorkIcon from '@mui/icons-material/Work';
-import { useAuth, API_URL } from '../context/AuthContext.jsx';
+import { useAuth, api } from '../context/AuthContext.jsx';
 
 
 const getJobTypeColor = (jobType) => {
@@ -30,15 +29,13 @@ function JobDetailPage() {
       setLoading(true);
       try {
         // 1. Fetch Job
-        const jobRes = await axios.get(`${API_URL}/api/jobs/${jobId}/`);
+        const jobRes = await api.get(`/api/jobs/${jobId}/`);
         setJob(jobRes.data);
 
         // 2. Check if there is a quiz linked to this job
         // We filter quizzes by this job ID
         if (token) {
-            const quizRes = await axios.get(`${API_URL}/api/quizzes/?job=${jobId}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
+            const quizRes = await api.get(`/api/quizzes/?job=${jobId}`);
             if (quizRes.data.length > 0) {
                 setLinkedQuiz(quizRes.data[0]); // Get the first linked quiz
             }
@@ -56,9 +53,8 @@ function JobDetailPage() {
 
   const handleDirectApply = () => {
     // If no quiz, just apply directly
-    axios.post(`${API_URL}/api/applications/`, 
-        { job: job.id, quiz_score: 0 },
-        { headers: { 'Authorization': `Bearer ${token}` } }
+    api.post(`/api/applications/`, 
+        { job: job.id, quiz_score: 0 }
     ).then(() => alert("Application Sent!"))
      .catch(() => alert("Failed to apply."));
   };

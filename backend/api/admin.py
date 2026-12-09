@@ -42,12 +42,18 @@ class SelfHelpGroupAdmin(admin.ModelAdmin):
     list_display = ('name', 'topic', 'member_count', 'location')
     search_fields = ('name', 'topic', 'location')
 
+class EmployerProfileAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'user', 'is_verified')
+    list_editable = ('is_verified',)
+    list_filter = ('is_verified',)
+    search_fields = ('user__username',)
+
 # --- 3. Register Everything ---
 
 admin.site.register(Skill)
 admin.site.register(Resume, ResumeAdmin)
-admin.site.register(BusinessProfile)
-admin.site.register(GovtProfile)
+admin.site.register(BusinessProfile, EmployerProfileAdmin)
+admin.site.register(GovtProfile, EmployerProfileAdmin)
 admin.site.register(JobPosting, JobPostingAdmin)
 admin.site.register(SelfHelpGroup, SelfHelpGroupAdmin)
 admin.site.register(PortfolioImage)

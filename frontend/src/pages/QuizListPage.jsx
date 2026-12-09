@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { 
   Container, Typography, Grid, Card, CardContent, Button, 
   Box, CircularProgress, Alert, Chip 
 } from '@mui/material';
 import { Link } from 'react-router-dom';
-import { useAuth, API_URL } from '../context/AuthContext.jsx';
+import { useAuth, api } from '../context/AuthContext.jsx';
 import QuizIcon from '@mui/icons-material/Quiz';
 
 
@@ -16,9 +15,7 @@ function QuizListPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    axios.get(`${API_URL}/api/quizzes/`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
+    api.get(`/api/quizzes/`)
     .then(res => {
       setQuizzes(res.data);
       setLoading(false);

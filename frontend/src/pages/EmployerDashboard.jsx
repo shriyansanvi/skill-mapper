@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { 
   Button, Box, Typography, Alert, CircularProgress, TextField, 
   Grid, Card, CardContent, Chip, Tabs, Tab, MenuItem, Container, Avatar, Divider, Paper, Snackbar,
   Dialog, DialogTitle, DialogContent, DialogActions, Stack 
 } from '@mui/material';
-import { useAuth, API_URL } from '../context/AuthContext.jsx';
+import { useAuth, api, apiErrorMessage } from '../context/AuthContext.jsx';
 import WorkIcon from '@mui/icons-material/Work';
 import PersonIcon from '@mui/icons-material/Person';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
@@ -51,11 +50,11 @@ function EmployerDashboard() {
   });
 
   const fetchMyJobs = () => {
-    axios.get(`${API_URL}/api/jobs/?mine=true`, { headers: { 'Authorization': `Bearer ${token}` } })
+    api.get(`/api/jobs/?mine=true`)
       .then(res => {
         setMyJobs(res.data);
         // Check which of these jobs already have a quiz attached
-        axios.get(`${API_URL}/api/quizzes/`, { headers: { 'Authorization': `Bearer ${token}` } })
+        api.get(`/api/quizzes/`)
           .then(quizRes => {
             const quizMap = {};
             quizRes.data.forEach(quiz => {
@@ -70,21 +69,23 @@ function EmployerDashboard() {
 
   const fetchCandidates = (skill = '') => {
     setLoading(true);
-    let url = `${API_URL}/api/search/`;
+    let url = `/api/search/`;
     if (skill) url += `?skill=${skill}`;
-    axios.get(url, { headers: { 'Authorization': `Bearer ${token}` } })
+    setError('');
+    api.get(url)
       .then(res => { setCandidates(res.data); setLoading(false); })
-      .catch(err => { console.error(err); setLoading(false); });
+      .catch(err => { console.error(err); setError(apiErrorMessage(err, 'Failed to load candidates.')); setLoading(false); });
   };
 
   const fetchApplications = () => {
     setLoading(true);
-    axios.get(`${API_URL}/api/applications/`, { headers: { 'Authorization': `Bearer ${token}` } })
+    api.get(`/api/applications/`)
       .then(res => { setApplications(res.data); setLoading(false); })
       .catch(err => { console.error(err); setLoading(false); });
   };
 
   useEffect(() => {
+    setError('');
     if (token) {
         if (tabValue === 0) fetchMyJobs();
         if (tabValue === 1) fetchApplications();
@@ -96,7 +97,7 @@ function EmployerDashboard() {
     e.preventDefault();
     setLoading(true);
     setPostSuccess(false);
-    axios.post(`${API_URL}/api/jobs/`, jobForm, { headers: { 'Authorization': `Bearer ${token}` } })
+    api.post(`/api/jobs/`, jobForm)
     .then(() => {
       setLoading(false);
       setPostSuccess(true);
@@ -105,7 +106,7 @@ function EmployerDashboard() {
       fetchMyJobs(); 
       setTimeout(() => { setPostSuccess(false); }, 2000);
     })
-    .catch(() => { setError("Failed to post job."); setLoading(false); });
+    .catch((err) => { setError(apiErrorMessage(err, "Failed to post job.")); setLoading(false); });
   };
   
   const handleInputChange = (e) => setJobForm({ ...jobForm, [e.target.name]: e.target.value });
@@ -134,10 +135,9 @@ function EmployerDashboard() {
     setQuizGenerating(true);
     setQuizError('');
 
-    axios.post(
-      `${API_URL}/api/jobs/${quizJobTarget.id}/generate-quiz/`,
-      { topic: quizTopic, num_questions: 5 },
-      { headers: { 'Authorization': `Bearer ${token}` } }
+    api.post(
+      `/api/jobs/${quizJobTarget.id}/generate-quiz/`,
+      { topic: quizTopic, num_questions: 5 }
     )
     .then((res) => {
       setQuizGenerating(false);
@@ -147,7 +147,7 @@ function EmployerDashboard() {
     })
     .catch((err) => {
       setQuizGenerating(false);
-      const msg = err?.response?.data?.error || 'Failed to generate quiz. Please try again.';
+      const msg = apiErrorMessage(err, 'Failed to generate quiz. Please try again.');
       setQuizError(msg);
     });
   };
@@ -155,9 +155,8 @@ function EmployerDashboard() {
   const handleStatusChange = (newStatus) => {
     if(!selectedApp) return;
     setStatusLoading(true);
-    axios.patch(`${API_URL}/api/applications/${selectedApp.id}/`, 
-      { status: newStatus }, 
-      { headers: { 'Authorization': `Bearer ${token}` } }
+    api.patch(`/api/applications/${selectedApp.id}/`, 
+      { status: newStatus }
     ).then(res => {
       setSelectedApp(res.data);
       fetchApplications(); 
@@ -301,6 +300,7 @@ function EmployerDashboard() {
       {/* --- TAB 2: SEARCH CANDIDATES (Fixed Card Layout) --- */}
       {tabValue === 2 && (
         <Box>
+          {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
           <Paper elevation={1} sx={{ p: 2, mb: 4, display: 'flex', gap: 2, borderRadius: 2 }}>
             <TextField label="Search by Skill" variant="outlined" size="small" fullWidth value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             <Button variant="contained" onClick={() => fetchCandidates(searchTerm)} sx={{ px: 4, fontWeight: 'bold', bgcolor: '#1565c0' }}>Search</Button>

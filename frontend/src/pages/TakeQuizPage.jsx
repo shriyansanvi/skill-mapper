@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { 
   Container, Typography, Box, Button, Card, CardContent, Radio, 
   RadioGroup, FormControlLabel, FormControl, CircularProgress, Alert, Paper, Divider 
 } from '@mui/material';
-import { useAuth, API_URL } from '../context/AuthContext.jsx';
+import { useAuth, api } from '../context/AuthContext.jsx';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 
@@ -27,9 +26,7 @@ function TakeQuizPage() {
 
   // 1. Fetch Quiz Data
   useEffect(() => {
-    axios.get(`${API_URL}/api/quizzes/${quizId}/`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
+    api.get(`/api/quizzes/${quizId}/`)
     .then(res => {
       setQuiz(res.data);
       setLoading(false);
@@ -53,9 +50,7 @@ function TakeQuizPage() {
     setSubmitting(true);
     
     // Step A: Score the Quiz
-    axios.post(`${API_URL}/api/quizzes/${quizId}/submit/`, answers, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
+    api.post(`/api/quizzes/${quizId}/submit/`, answers)
     .then(res => {
       const score = res.data.score;
       setResult(res.data);
@@ -76,9 +71,8 @@ function TakeQuizPage() {
 
   // 4. Job Application Logic
   const submitJobApplication = (score) => {
-    axios.post(`${API_URL}/api/applications/`, 
-        { job: applyingForJobId, quiz_score: score },
-        { headers: { 'Authorization': `Bearer ${token}` } }
+    api.post(`/api/applications/`, 
+        { job: applyingForJobId, quiz_score: score }
     )
     .then(() => {
         setApplicationStatus("Application submitted successfully!");

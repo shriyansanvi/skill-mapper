@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { useAuth, API_URL } from '../context/AuthContext.jsx';
+import { useAuth, api, apiErrorMessage } from '../context/AuthContext.jsx';
 import { 
   Button, Box, Typography, Alert, CircularProgress, Chip, TextField, 
   Grid, Card, CardMedia, CardContent, Avatar, Divider, Paper, Stack, Container
@@ -50,12 +49,8 @@ function WomanDashboard() {
     setError('');
     setLoading(true);
 
-    const resumeRequest = axios.get(`${API_URL}/api/resumes/`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const portfolioRequest = axios.get(`${API_URL}/api/portfolio/`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
+    const resumeRequest = api.get(`/api/resumes/`);
+    const portfolioRequest = api.get(`/api/portfolio/`);
 
     Promise.all([resumeRequest, portfolioRequest])
       .then(([resumeResponse, portfolioResponse]) => {
@@ -144,16 +139,15 @@ function WomanDashboard() {
     setError('');
     setAiLoading(true);
 
-    axios.post(`${API_URL}/api/generate-bio/`, 
-      { text: formData.bio }, 
-      { headers: { 'Authorization': `Bearer ${token}` } }
+    api.post(`/api/generate-bio/`, 
+      { text: formData.bio }
     )
     .then(response => {
       setFormData(prev => ({ ...prev, bio: response.data.bio }));
       setAiLoading(false);
     })
     .catch(error => {
-      setError("Failed to generate bio with AI.");
+      setError(apiErrorMessage(error, "Failed to generate bio with AI."));
       setAiLoading(false);
     });
   };
@@ -165,9 +159,8 @@ function WomanDashboard() {
 
     const skillIDs = resume.skills.map(skill => skill.id);
 
-    axios.put(`${API_URL}/api/resumes/${resume.id}/`, 
-      { ...formData, skills: skillIDs },
-      { headers: { 'Authorization': `Bearer ${token}` } }
+    api.put(`/api/resumes/${resume.id}/`, 
+      { ...formData, skills: skillIDs }
     )
     .then(response => {
       setResume(response.data); 
@@ -190,9 +183,7 @@ function WomanDashboard() {
     formData.append('image', imageFile);
     formData.append('caption', caption);
 
-    axios.post(`${API_URL}/api/portfolio/`, formData, {
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'multipart/form-data' }
-    })
+    api.post(`/api/portfolio/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })
     .then(() => {
       setUploading(false);
       setCaption(''); setImageFile(null);

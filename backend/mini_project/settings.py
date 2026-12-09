@@ -111,6 +111,11 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
+    # Gemini calls cost quota — cap them per user. Override via env if needed.
+    'DEFAULT_THROTTLE_RATES': {
+        'ai_bio': config('THROTTLE_AI_BIO', default='20/day'),
+        'ai_quiz': config('THROTTLE_AI_QUIZ', default='10/day'),
+    },
 }
 
 SIMPLE_JWT = {

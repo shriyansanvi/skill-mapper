@@ -44,6 +44,9 @@ class BusinessProfile(models.Model):
     industry = models.CharField(max_length=100, blank=True)
     location = models.CharField(max_length=200)
     website = models.URLField(blank=True)
+    # Set by an admin after checking the employer is legitimate. Unverified
+    # employers cannot search worker resumes or publish jobs/quizzes.
+    is_verified = models.BooleanField(default=False)
 
     def __str__(self):
         return self.company_name
@@ -54,6 +57,7 @@ class GovtProfile(models.Model):
     department_name = models.CharField(max_length=200)
     jurisdiction = models.CharField(max_length=100)
     contact_person = models.CharField(max_length=100, blank=True)
+    is_verified = models.BooleanField(default=False)
 
     def __str__(self):
         return self.department_name

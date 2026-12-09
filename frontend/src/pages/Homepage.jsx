@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_URL } from '../context/AuthContext.jsx';
+import { api } from '../context/AuthContext.jsx';
 import { Typography, Container, Button, Box, Card, CardContent, Chip, CircularProgress, Alert } from '@mui/material';
 import { Link } from 'react-router-dom';
 import Slider from "react-slick";
@@ -86,7 +85,7 @@ function Homepage() {
 
   useEffect(() => {
     // Fetch Jobs
-    axios.get(`${API_URL}/api/jobs/`)
+    api.get(`/api/jobs/`)
       .then(response => {
         setJobs(response.data);
         setJobsLoading(false);
@@ -98,7 +97,7 @@ function Homepage() {
       });
       
     // Fetch Groups
-    axios.get(`${API_URL}/api/groups/`)
+    api.get(`/api/groups/`)
       .then(response => {
         setGroups(response.data);
         setGroupsLoading(false);

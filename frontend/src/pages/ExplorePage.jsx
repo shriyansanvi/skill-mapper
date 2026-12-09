@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_URL } from '../context/AuthContext.jsx';
+import { api } from '../context/AuthContext.jsx';
 import { 
   Container, Typography, Box, Grid, Card, CardContent, Chip, 
   Button, CircularProgress, Alert, Tab, Tabs, Paper, Stack, Divider, 
@@ -40,8 +39,8 @@ function ExplorePage() {
       setLoading(true);
       try {
         const [jobRes, groupRes] = await Promise.all([
-          axios.get(`${API_URL}/api/jobs/`),
-          axios.get(`${API_URL}/api/groups/`)
+          api.get(`/api/jobs/`),
+          api.get(`/api/groups/`)
         ]);
         setJobs(jobRes.data);
         setGroups(groupRes.data);

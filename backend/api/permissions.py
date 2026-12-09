@@ -57,3 +57,20 @@ def is_employer(user):
         BusinessProfile.objects.filter(user=user).exists() or
         GovtProfile.objects.filter(user=user).exists()
     )
+
+
+class IsVerifiedEmployer(permissions.BasePermission):
+    """
+    Employer (business or govt) whose profile an admin has marked verified.
+    Guards actions that expose worker data or publish content.
+    """
+    message = 'Your employer account is awaiting verification. You will get access once an admin approves it.'
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user.is_authenticated:
+            return False
+        return (
+            BusinessProfile.objects.filter(user=user, is_verified=True).exists() or
+            GovtProfile.objects.filter(user=user, is_verified=True).exists()
+        )

@@ -1,4 +1,7 @@
+from unittest import mock
+
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from .models import (
@@ -7,9 +10,9 @@ from .models import (
 )
 
 
-def make_employer(name):
+def make_employer(name, verified=True):
     user = User.objects.create_user(name, password='pw-Str0ng!x')
-    BusinessProfile.objects.create(user=user, company_name=name, location='X')
+    BusinessProfile.objects.create(user=user, company_name=name, location='X', is_verified=verified)
     return user
 
 
@@ -129,3 +132,40 @@ class QuizSubmitTests(APITestCase):
         r2 = self.client.post(f'/api/quizzes/{quiz.id}/submit/', {str(q.id): good.id}, format='json')
         self.assertEqual(r1.data['score'], 100)
         self.assertTrue(r2.data['already_attempted'])
+
+
+class VerificationTests(APITestCase):
+    def setUp(self):
+        self.unverified = make_employer('new', verified=False)
+        self.client.force_authenticate(self.unverified)
+
+    def test_unverified_cannot_search_resumes(self):
+        self.assertEqual(self.client.get('/api/search/').status_code, 403)
+
+    def test_unverified_cannot_post_jobs(self):
+        res = self.client.post('/api/jobs/', {'title': 'T', 'company_name': 'C', 'location': 'L', 'job_type': 'Full-time'})
+        self.assertEqual(res.status_code, 403)
+
+    def test_unverified_cannot_generate_quiz(self):
+        job = make_job(self.unverified)
+        self.assertEqual(self.client.post(f'/api/jobs/{job.id}/generate-quiz/', {'topic': 'x'}).status_code, 403)
+
+    def test_unverified_can_still_view_own_applications(self):
+        self.assertEqual(self.client.get('/api/applications/').status_code, 200)
+
+    def test_verified_gains_access(self):
+        BusinessProfile.objects.filter(user=self.unverified).update(is_verified=True)
+        self.assertEqual(self.client.get('/api/search/').status_code, 200)
+
+
+class ThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.client.force_authenticate(make_worker('t'))
+
+    @mock.patch('api.views.get_gemini_model')
+    def test_bio_endpoint_is_rate_limited(self, get_model):
+        get_model.return_value.generate_content.return_value.text = 'A bio.'
+        codes = [self.client.post('/api/generate-bio/', {'text': 'i weave'}).status_code for _ in range(21)]
+        self.assertEqual(codes[:20], [200] * 20)
+        self.assertEqual(codes[20], 429)

@@ -97,6 +97,10 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 GOOGLE_API_KEY=your_gemini_api_key
 ```
 
+> **Employer verification:** new employer accounts start unverified and can't search resumes or post jobs/quizzes until an admin ticks **Is verified** on their Business/Govt profile in Django admin (`/admin/`). Existing employers need the same one-time approval after running the new migration.
+>
+> AI endpoints are rate limited per user (defaults: 20 bios/day, 10 quizzes/day) — override with `THROTTLE_AI_BIO` / `THROTTLE_AI_QUIZ`.
+
 Run migrations and start the server:
 
 ```bash

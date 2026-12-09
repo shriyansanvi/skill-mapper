@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_URL } from '../context/AuthContext.jsx';
+import { api, apiErrorMessage } from '../context/AuthContext.jsx';
 import { 
   Button, TextField, Box, Typography, Alert, CircularProgress, 
   Autocomplete, Chip, Stepper, Step, StepLabel, Paper, Grid 
@@ -34,7 +33,7 @@ function ResumeForm({ token, onResumeCreated }) {
   // --- Fetch Skills on Load ---
   useEffect(() => {
     if (token) {
-      axios.get(`${API_URL}/api/skills/`, { headers: { 'Authorization': `Bearer ${token}` } })
+      api.get(`/api/skills/`)
         .then(res => setAvailableSkills(res.data))
         .catch(err => console.error(err));
     }
@@ -54,16 +53,15 @@ function ResumeForm({ token, onResumeCreated }) {
     setError('');
     setAiLoading(true);
 
-    axios.post(`${API_URL}/api/generate-bio/`, 
-      { text: formData.simpleBio }, 
-      { headers: { 'Authorization': `Bearer ${token}` } }
+    api.post(`/api/generate-bio/`, 
+      { text: formData.simpleBio }
     )
     .then(res => {
       setFormData({ ...formData, bio: res.data.bio });
       setAiLoading(false);
     })
-    .catch(() => {
-      setError("AI generation failed.");
+    .catch((err) => {
+      setError(apiErrorMessage(err, "AI generation failed."));
       setAiLoading(false);
     });
   };
@@ -75,9 +73,7 @@ function ResumeForm({ token, onResumeCreated }) {
 
     const payload = { ...formData, skills: skillIDs };
 
-    axios.post(`${API_URL}/api/resumes/`, payload, {
-        headers: { 'Authorization': `Bearer ${token}` }
-    })
+    api.post(`/api/resumes/`, payload)
     .then(() => {
       setLoading(false);
       onResumeCreated();

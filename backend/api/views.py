@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -27,7 +28,7 @@ from .serializers import (
     QuizSerializer, QuizCreateSerializer, JobApplicationSerializer,
     ResumeSearchSerializer
 )
-from .permissions import IsOwnerOrReadOnly, IsEmployer, IsWorker, IsCreatorOrReadOnly, is_employer
+from .permissions import IsOwnerOrReadOnly, IsEmployer, IsWorker, IsCreatorOrReadOnly, IsVerifiedEmployer, is_employer
 
 
 def get_gemini_model():
@@ -57,6 +58,8 @@ class MyTokenObtainPairView(TokenObtainPairView):
 
 class GenerateBioView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'ai_bio'
 
     def post(self, request, *args, **kwargs):
         user_input = request.data.get('text', '').strip()
@@ -117,7 +120,7 @@ class ResumeViewSet(viewsets.ModelViewSet):
 
 class ResumeSearchView(generics.ListAPIView):
     serializer_class = ResumeSearchSerializer
-    permission_classes = [IsAuthenticated, IsEmployer]
+    permission_classes = [IsAuthenticated, IsEmployer, IsVerifiedEmployer]
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -254,7 +257,7 @@ class JobPostingViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
-        return [IsAuthenticated(), IsEmployer(), IsCreatorOrReadOnly()]
+        return [IsAuthenticated(), IsEmployer(), IsVerifiedEmployer(), IsCreatorOrReadOnly()]
 
     def get_queryset(self):
         queryset = JobPosting.objects.prefetch_related('required_skills').all()
@@ -324,7 +327,7 @@ class QuizViewSet(viewsets.ModelViewSet):
         if self.action in ['list', 'retrieve']:
             permission_classes = [IsAuthenticated]
         else:
-            permission_classes = [IsAuthenticated, IsEmployer, IsCreatorOrReadOnly]
+            permission_classes = [IsAuthenticated, IsEmployer, IsVerifiedEmployer, IsCreatorOrReadOnly]
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
@@ -363,7 +366,9 @@ class GenerateQuizView(APIView):
     then creates Quiz + Question + Choice rows linked to the job.
     Only the employer who posted the job can do this.
     """
-    permission_classes = [IsAuthenticated, IsEmployer]
+    permission_classes = [IsAuthenticated, IsEmployer, IsVerifiedEmployer]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'ai_quiz'
 
     def post(self, request, job_id):
         topic = request.data.get('topic', '').strip()
