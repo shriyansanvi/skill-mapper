@@ -1,5 +1,5 @@
-import os
 import json
+import logging
 import re
 from decouple import config
 import google.generativeai as genai
@@ -35,6 +35,9 @@ def get_gemini_model():
     # Configured lazily so the app can start (and tests run) without an API key.
     genai.configure(api_key=config("GOOGLE_API_KEY"))
     return genai.GenerativeModel('gemini-2.5-flash')
+
+
+logger = logging.getLogger(__name__)
 
 
 # --- Authentication ---
@@ -95,7 +98,7 @@ class GenerateBioView(APIView):
 
             return Response({'bio': bio_text})
         except Exception as e:
-            print(f"Gemini API Error: {e}")
+            logger.exception("Gemini API error (bio generation)")
             return Response({'error': 'Failed to generate bio.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -435,10 +438,10 @@ class GenerateQuizView(APIView):
                 return Response({'error': 'AI did not return any questions. Try a different topic.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         except json.JSONDecodeError as e:
-            print(f"Quiz JSON parse error: {e} | Raw response: {raw_text[:300]}")
+            logger.warning("Quiz JSON parse error: %s | raw response: %.300s", e, raw_text)
             return Response({'error': 'AI returned an unexpected format. Please try again.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         except Exception as e:
-            print(f"Gemini API Error (quiz generation): {e}")
+            logger.exception("Gemini API error (quiz generation)")
             return Response({'error': 'Failed to generate quiz.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # --- Create Quiz + Questions + Choices in the database ---

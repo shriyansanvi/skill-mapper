@@ -86,6 +86,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # target of `manage.py collectstatic`
 MEDIA_URL = '/media/'
 
 CLOUDINARY_STORAGE = {
@@ -135,3 +136,31 @@ else:
         default='http://localhost:5173',
         cast=lambda v: [s.strip() for s in v.split(',')]
     )
+
+
+# --- Production hardening ---
+# Set HTTPS_ONLY=True on the deployed server (behind a TLS-terminating proxy).
+# It is opt-in so local runs and the test suite keep working over plain http.
+if config('HTTPS_ONLY', default=False, cast=bool):
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600, cast=int)  # raise to a year once confirmed
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+
+# --- Logging ---
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'standard'},
+    },
+    'root': {'handlers': ['console'], 'level': config('LOG_LEVEL', default='INFO')},
+}
