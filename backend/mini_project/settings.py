@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'cloudinary',
     'cloudinary_storage',
 
@@ -132,6 +133,9 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(seconds=config('JWT_ACCESS_SECONDS', default=1800, cast=int)),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
+    # A rotated-out refresh token is dead immediately, so a stolen one stops working
+    # as soon as the real user refreshes. Logout also blacklists (see LogoutView).
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 # CORS — restrict to known origins in production

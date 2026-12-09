@@ -254,5 +254,37 @@ class AuthThrottleTests(APITestCase):
     def test_refresh_is_not_throttled(self):
         make_employer('rf')
         refresh = self.client.post('/api/token/', {'username': 'rf', 'password': 'pw-Str0ng!x'}).data['refresh']
-        codes = {self.client.post('/api/token/refresh/', {'refresh': refresh}).status_code for _ in range(15)}
+        codes = set()
+        for _ in range(15):
+            res = self.client.post('/api/token/refresh/', {'refresh': refresh})
+            codes.add(res.status_code)
+            refresh = res.data.get('refresh', refresh)  # refresh tokens are single-use: chain the rotated one
         self.assertEqual(codes, {200})
+
+
+class LogoutBlacklistTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        make_worker('lo')
+        self.tokens = self.client.post('/api/token/', {'username': 'lo', 'password': 'pw-Str0ng!x'}).data
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_logout_revokes_refresh_token(self):
+        self.assertEqual(self.client.post('/api/logout/', {'refresh': self.tokens['refresh']}).status_code, 200)
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': self.tokens['refresh']}).status_code, 401)
+
+    def test_logout_works_with_expired_access_token_header(self):
+        res = self.client.post('/api/logout/', {'refresh': self.tokens['refresh']}, HTTP_AUTHORIZATION='Bearer not-a-valid-token')
+        self.assertEqual(res.status_code, 200)
+
+    def test_logout_is_idempotent_and_tolerates_junk(self):
+        for body in ({'refresh': self.tokens['refresh']}, {'refresh': self.tokens['refresh']}, {'refresh': 'junk'}, {}):
+            self.assertEqual(self.client.post('/api/logout/', body).status_code, 200)
+
+    def test_rotated_out_refresh_token_is_dead(self):
+        old = self.tokens['refresh']
+        new = self.client.post('/api/token/refresh/', {'refresh': old}).data['refresh']
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': old}).status_code, 401)
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': new}).status_code, 200)

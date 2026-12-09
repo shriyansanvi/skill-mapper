@@ -7,7 +7,7 @@ from .views import (
     ResumeSearchView, MyTokenObtainPairView, JobPostingViewSet,
     SelfHelpGroupViewSet, GenerateBioView, PortfolioImageViewSet,
     QuizViewSet, SubmitQuizView,
-    GenerateQuizView,  # NEW
+    GenerateQuizView, LogoutView,
 )
 
 router = DefaultRouter()
@@ -29,6 +29,7 @@ urlpatterns = [
 
     path('token/', MyTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('logout/', LogoutView.as_view(), name='logout'),
     path('generate-bio/', GenerateBioView.as_view(), name='generate-bio'),
     path('quizzes/<int:pk>/submit/', SubmitQuizView.as_view(), name='submit-quiz'),
 

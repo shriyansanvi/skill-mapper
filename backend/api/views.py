@@ -15,6 +15,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
 from .models import (
     Skill, Resume, BusinessProfile, GovtProfile, JobPosting,
@@ -63,6 +65,26 @@ class MyTokenObtainPairView(TokenObtainPairView):
     # because the frontend calls it automatically.
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
+
+
+class LogoutView(APIView):
+    """
+    POST /api/logout/  { "refresh": "<refresh token>" }
+    Blacklists the refresh token so it can't be used again. The refresh token is
+    itself the credential, so no access token is required (it may have expired).
+    Always answers 200: logging out twice, or with a junk token, is not an error.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []  # an expired access token in the header must not cause a 401
+
+    def post(self, request):
+        refresh = request.data.get('refresh')
+        if refresh:
+            try:
+                RefreshToken(refresh).blacklist()
+            except TokenError:
+                pass  # already blacklisted, expired or malformed — nothing to revoke
+        return Response({'detail': 'Logged out.'})
 
 
 # --- AI Feature ---

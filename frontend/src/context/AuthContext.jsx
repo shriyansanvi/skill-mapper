@@ -44,6 +44,13 @@ const refreshAccessToken = () => {
         return data.access;
       })
       .catch(() => {
+        // Refresh tokens are single-use. If another tab already rotated it, our copy is
+        // blacklisted but the session is fine — adopt that tab's tokens instead of logging out.
+        const current = localStorage.getItem(REFRESH_KEY);
+        if (current && current !== refresh) {
+          emit('auth:token');
+          return localStorage.getItem(ACCESS_KEY);
+        }
         clearSession();
         emit('auth:logout');
         return null;
@@ -149,6 +156,10 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(() => {
+    // Revoke the refresh token server-side. Fire-and-forget with plain axios: we're
+    // logging out regardless of the outcome, and no Authorization header should be sent.
+    const refresh = localStorage.getItem(REFRESH_KEY);
+    if (refresh) axios.post(`${API_URL}/api/logout/`, { refresh }).catch(() => {});
     clearSession();
     setToken(null);
     setIsEmployer(false);
