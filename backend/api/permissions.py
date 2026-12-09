@@ -38,3 +38,22 @@ class IsWorker(permissions.BasePermission):
             GovtProfile.objects.filter(user=request.user).exists()
         )
         return not is_employer
+
+
+class IsCreatorOrReadOnly(permissions.BasePermission):
+    """
+    Object-level write access only for the user who created the object.
+    `owner_field` is read from the view (default: 'created_by'); jobs use 'posted_by'.
+    """
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        owner_field = getattr(view, 'owner_field', 'created_by')
+        return getattr(obj, owner_field + '_id', None) == request.user.id
+
+
+def is_employer(user):
+    return user.is_authenticated and (
+        BusinessProfile.objects.filter(user=user).exists() or
+        GovtProfile.objects.filter(user=user).exists()
+    )

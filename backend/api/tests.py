@@ -1,3 +1,131 @@
-from django.test import TestCase
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
 
-# Create your tests here.
+from .models import (
+    BusinessProfile, JobPosting, Quiz, Question, Choice,
+    QuizAttempt, JobApplication, Resume,
+)
+
+
+def make_employer(name):
+    user = User.objects.create_user(name, password='pw-Str0ng!x')
+    BusinessProfile.objects.create(user=user, company_name=name, location='X')
+    return user
+
+
+def make_worker(name):
+    user = User.objects.create_user(name, password='pw-Str0ng!x')
+    Resume.objects.create(user=user, location='Village', bio='bio',
+                          contact_email=f'{name}@x.com', contact_phone='123')
+    return user
+
+
+def make_job(owner, title='Weaver'):
+    return JobPosting.objects.create(title=title, company_name='Co', location='X',
+                                     job_type='Full-time', posted_by=owner)
+
+
+class OwnershipTests(APITestCase):
+    def setUp(self):
+        self.owner = make_employer('owner')
+        self.other = make_employer('other')
+        self.job = make_job(self.owner)
+        self.quiz = Quiz.objects.create(title='Q', created_by=self.owner, job=self.job)
+
+    def test_other_employer_cannot_edit_or_delete_job(self):
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(f'/api/jobs/{self.job.id}/', {'title': 'Hacked'}).status_code, 403)
+        self.assertEqual(self.client.delete(f'/api/jobs/{self.job.id}/').status_code, 403)
+
+    def test_owner_can_edit_job(self):
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.patch(f'/api/jobs/{self.job.id}/', {'title': 'New'}).status_code, 200)
+
+    def test_other_employer_cannot_delete_quiz(self):
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.delete(f'/api/quizzes/{self.quiz.id}/').status_code, 403)
+
+    def test_cannot_attach_quiz_to_someone_elses_job(self):
+        self.client.force_authenticate(self.other)
+        payload = {'title': 'T', 'job': self.job.id, 'questions': [
+            {'text': 'q', 'choices': [{'text': 'a', 'is_correct': True}, {'text': 'b', 'is_correct': False}]}]}
+        self.assertEqual(self.client.post('/api/quizzes/', payload, format='json').status_code, 403)
+
+    def test_worker_cannot_create_profile_for_another_user(self):
+        worker = make_worker('w')
+        self.client.force_authenticate(worker)
+        res = self.client.post('/api/businesses/', {'user': self.owner.id, 'company_name': 'Z', 'location': 'L'})
+        self.assertEqual(BusinessProfile.objects.filter(user=self.owner).count(), 1)
+        if res.status_code == 201:
+            self.assertEqual(res.data['user'], worker.id)
+
+
+class ApplicationTests(APITestCase):
+    def setUp(self):
+        self.employer = make_employer('emp')
+        self.worker = make_worker('wk')
+        self.job = make_job(self.employer)
+
+    def test_worker_cannot_forge_score_or_status(self):
+        self.client.force_authenticate(self.worker)
+        res = self.client.post('/api/applications/', {'job': self.job.id, 'quiz_score': 100, 'status': 'Accepted'})
+        self.assertEqual(res.status_code, 201)
+        app = JobApplication.objects.get()
+        self.assertEqual(app.quiz_score, 0)
+        self.assertEqual(app.status, 'Pending')
+        res = self.client.patch(f'/api/applications/{app.id}/', {'status': 'Accepted'})
+        self.assertEqual(res.status_code, 403)
+
+    def test_quiz_must_be_passed_first(self):
+        quiz = Quiz.objects.create(title='Q', created_by=self.employer, job=self.job)
+        self.client.force_authenticate(self.worker)
+        self.assertEqual(self.client.post('/api/applications/', {'job': self.job.id}).status_code, 400)
+        QuizAttempt.objects.create(user=self.worker, quiz=quiz, score=80, passed=True)
+        self.assertEqual(self.client.post('/api/applications/', {'job': self.job.id}).status_code, 201)
+        self.assertEqual(JobApplication.objects.get().quiz_score, 80)
+
+    def test_employer_can_only_change_status(self):
+        app = JobApplication.objects.create(job=self.job, applicant=self.worker, quiz_score=10)
+        self.client.force_authenticate(self.employer)
+        res = self.client.patch(f'/api/applications/{app.id}/', {'status': 'Accepted', 'quiz_score': 99})
+        self.assertEqual(res.status_code, 200)
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.quiz_score), ('Accepted', 10))
+
+    def test_other_employer_cannot_see_application(self):
+        app = JobApplication.objects.create(job=self.job, applicant=self.worker)
+        self.client.force_authenticate(make_employer('nosy'))
+        self.assertEqual(self.client.patch(f'/api/applications/{app.id}/', {'status': 'Accepted'}).status_code, 404)
+
+    def test_employer_cannot_apply(self):
+        self.client.force_authenticate(self.employer)
+        self.assertEqual(self.client.post('/api/applications/', {'job': self.job.id}).status_code, 403)
+
+
+class ResumeSearchPrivacyTests(APITestCase):
+    def setUp(self):
+        self.employer = make_employer('emp')
+        self.worker = make_worker('wk')
+        self.client.force_authenticate(self.employer)
+
+    def test_contact_hidden_until_applied(self):
+        res = self.client.get('/api/search/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data[0]['contact_email'] if isinstance(res.data, list) else res.data['results'][0]['contact_email'], '')
+        JobApplication.objects.create(job=make_job(self.employer), applicant=self.worker)
+        res = self.client.get('/api/search/')
+        row = res.data[0] if isinstance(res.data, list) else res.data['results'][0]
+        self.assertEqual(row['contact_email'], 'wk@x.com')
+
+
+class QuizSubmitTests(APITestCase):
+    def test_submit_is_idempotent(self):
+        emp, worker = make_employer('e'), make_worker('w')
+        quiz = Quiz.objects.create(title='Q', created_by=emp)
+        q = Question.objects.create(quiz=quiz, text='q')
+        good = Choice.objects.create(question=q, text='a', is_correct=True)
+        self.client.force_authenticate(worker)
+        r1 = self.client.post(f'/api/quizzes/{quiz.id}/submit/', {str(q.id): good.id}, format='json')
+        r2 = self.client.post(f'/api/quizzes/{quiz.id}/submit/', {str(q.id): good.id}, format='json')
+        self.assertEqual(r1.data['score'], 100)
+        self.assertTrue(r2.data['already_attempted'])

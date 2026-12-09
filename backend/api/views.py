@@ -4,11 +4,13 @@ import re
 from decouple import config
 import google.generativeai as genai
 from django.contrib.auth.models import User
+from django.db import transaction, IntegrityError
 
 from rest_framework import viewsets, status, generics, views, serializers
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -22,12 +24,16 @@ from .serializers import (
     BusinessProfileSerializer, GovtProfileSerializer,
     JobPostingSerializer, SelfHelpGroupSerializer,
     MyTokenObtainPairSerializer, PortfolioImageSerializer,
-    QuizSerializer, QuizCreateSerializer, JobApplicationSerializer
+    QuizSerializer, QuizCreateSerializer, JobApplicationSerializer,
+    ResumeSearchSerializer
 )
-from .permissions import IsOwnerOrReadOnly, IsEmployer, IsWorker
+from .permissions import IsOwnerOrReadOnly, IsEmployer, IsWorker, IsCreatorOrReadOnly, is_employer
 
-# Configure Gemini
-genai.configure(api_key=config("GOOGLE_API_KEY"))
+
+def get_gemini_model():
+    # Configured lazily so the app can start (and tests run) without an API key.
+    genai.configure(api_key=config("GOOGLE_API_KEY"))
+    return genai.GenerativeModel('gemini-2.5-flash')
 
 
 # --- Authentication ---
@@ -70,7 +76,7 @@ class GenerateBioView(APIView):
         )
 
         try:
-            model = genai.GenerativeModel('gemini-2.5-flash')
+            model = get_gemini_model()
             response = model.generate_content(prompt)
             bio_text = response.text.strip()
 
@@ -110,8 +116,17 @@ class ResumeViewSet(viewsets.ModelViewSet):
 
 
 class ResumeSearchView(generics.ListAPIView):
-    serializer_class = ResumeSerializer
+    serializer_class = ResumeSearchSerializer
     permission_classes = [IsAuthenticated, IsEmployer]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        # Workers who applied to this employer's jobs may share contact details
+        context['contactable_user_ids'] = set(
+            JobApplication.objects.filter(job__posted_by=self.request.user)
+            .values_list('applicant_id', flat=True)
+        )
+        return context
 
     def get_queryset(self):
         queryset = Resume.objects.select_related('user').prefetch_related('skills').all()
@@ -190,15 +205,25 @@ class SelfHelpGroupViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class BusinessProfileViewSet(viewsets.ModelViewSet):
-    queryset = BusinessProfile.objects.all()
     serializer_class = BusinessProfileSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
+    def get_queryset(self):
+        return BusinessProfile.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
 
 class GovtProfileViewSet(viewsets.ModelViewSet):
-    queryset = GovtProfile.objects.all()
     serializer_class = GovtProfileSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
+
+    def get_queryset(self):
+        return GovtProfile.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
 class PortfolioImageViewSet(viewsets.ModelViewSet):
@@ -224,11 +249,12 @@ class PortfolioImageViewSet(viewsets.ModelViewSet):
 
 class JobPostingViewSet(viewsets.ModelViewSet):
     serializer_class = JobPostingSerializer
+    owner_field = 'posted_by'
 
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
-        return [IsAuthenticated(), IsEmployer()]
+        return [IsAuthenticated(), IsEmployer(), IsCreatorOrReadOnly()]
 
     def get_queryset(self):
         queryset = JobPosting.objects.prefetch_related('required_skills').all()
@@ -241,26 +267,55 @@ class JobPostingViewSet(viewsets.ModelViewSet):
 
 
 class JobApplicationViewSet(viewsets.ModelViewSet):
+    """
+    Workers create (apply) and withdraw (delete) their own applications.
+    Employers can only view applications to their jobs and change `status`.
+    """
     serializer_class = JobApplicationSerializer
     permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
-        serializer.save(applicant=self.request.user)
-
     def get_queryset(self):
         user = self.request.user
-        is_employer = (
-            BusinessProfile.objects.filter(user=user).exists() or
-            GovtProfile.objects.filter(user=user).exists()
-        )
-        if is_employer:
+        if is_employer(user):
             return JobApplication.objects.select_related('job', 'applicant__resume').filter(job__posted_by=user)
         return JobApplication.objects.select_related('job').filter(applicant=user)
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if is_employer(user):
+            raise PermissionDenied('Employer accounts cannot apply for jobs.')
+
+        job = serializer.validated_data['job']
+        quiz_score = 0
+        quiz = job.quizzes.first()
+        if quiz:
+            attempt = QuizAttempt.objects.filter(user=user, quiz=quiz).first()
+            if not attempt or not attempt.passed:
+                raise serializers.ValidationError('Pass the skill quiz for this job before applying.')
+            quiz_score = attempt.score
+
+        serializer.save(applicant=user, quiz_score=quiz_score, status='Pending')
+
+    def update(self, request, *args, **kwargs):
+        if not is_employer(request.user):
+            raise PermissionDenied('Only the employer can update an application.')
+        # Employers may only change the status
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data={'status': request.data.get('status')}, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        if is_employer(request.user):
+            raise PermissionDenied('Only the applicant can withdraw an application.')
+        return super().destroy(request, *args, **kwargs)
 
 
 # --- Quizzes ---
 
 class QuizViewSet(viewsets.ModelViewSet):
+    owner_field = 'created_by'
 
     def get_permissions(self):
         # Anyone authenticated can VIEW quizzes (list/retrieve) —
@@ -269,7 +324,7 @@ class QuizViewSet(viewsets.ModelViewSet):
         if self.action in ['list', 'retrieve']:
             permission_classes = [IsAuthenticated]
         else:
-            permission_classes = [IsAuthenticated, IsEmployer]
+            permission_classes = [IsAuthenticated, IsEmployer, IsCreatorOrReadOnly]
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
@@ -285,8 +340,18 @@ class QuizViewSet(viewsets.ModelViewSet):
             return QuizCreateSerializer
         return QuizSerializer
 
+    def _check_job(self, serializer):
+        job = serializer.validated_data.get('job')
+        if job and job.posted_by_id != self.request.user.id:
+            raise PermissionDenied('You can only attach quizzes to your own job postings.')
+
     def perform_create(self, serializer):
+        self._check_job(serializer)
         serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        self._check_job(serializer)
+        serializer.save()
 
 
 class GenerateQuizView(APIView):
@@ -302,7 +367,10 @@ class GenerateQuizView(APIView):
 
     def post(self, request, job_id):
         topic = request.data.get('topic', '').strip()
-        num_questions = request.data.get('num_questions', 5)
+        try:
+            num_questions = max(1, min(int(request.data.get('num_questions', 5)), 20))
+        except (TypeError, ValueError):
+            return Response({'error': 'num_questions must be a number.'}, status=status.HTTP_400_BAD_REQUEST)
 
         if not topic:
             return Response({'error': 'Please provide a topic for the quiz.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -345,7 +413,7 @@ class GenerateQuizView(APIView):
 
         raw_text = ''
         try:
-            model = genai.GenerativeModel('gemini-2.5-flash')
+            model = get_gemini_model()
             response = model.generate_content(prompt)
             raw_text = response.text.strip()
 
@@ -430,12 +498,22 @@ class SubmitQuizView(APIView):
         score_percentage = int((correct_answers / total_questions) * 100) if total_questions > 0 else 0
         passed = score_percentage >= 70
 
-        QuizAttempt.objects.create(
-            user=request.user,
-            quiz=quiz,
-            score=score_percentage,
-            passed=passed
-        )
+        try:
+            with transaction.atomic():
+                QuizAttempt.objects.create(
+                    user=request.user,
+                    quiz=quiz,
+                    score=score_percentage,
+                    passed=passed
+                )
+        except IntegrityError:
+            existing = QuizAttempt.objects.get(user=request.user, quiz=quiz)
+            return Response({
+                "score": existing.score,
+                "passed": existing.passed,
+                "message": "You have already taken this quiz.",
+                "already_attempted": True,
+            })
 
         return Response({
             "score": score_percentage,

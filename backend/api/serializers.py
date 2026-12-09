@@ -88,15 +88,29 @@ class ResumeSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['user']  # Set automatically in perform_create — frontend shouldn't send this
 
+class ResumeSearchSerializer(ResumeSerializer):
+    """
+    Used for employer search. Contact details are hidden unless the worker has
+    applied to one of the requesting employer's jobs (passed via context).
+    """
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.user_id not in self.context.get('contactable_user_ids', set()):
+            data['contact_email'] = ''
+            data['contact_phone'] = ''
+        return data
+
 class BusinessProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = BusinessProfile
         fields = '__all__'
+        read_only_fields = ['user']
 
 class GovtProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = GovtProfile
         fields = '__all__'
+        read_only_fields = ['user']
 
 class JobPostingSerializer(serializers.ModelSerializer):
     required_skills = SkillSerializer(many=True, read_only=True)
@@ -172,6 +186,21 @@ class QuizCreateSerializer(serializers.ModelSerializer):
                 Choice.objects.create(question=question, **c_data)
         return quiz
 
+    def update(self, instance, validated_data):
+        questions_data = validated_data.pop('questions', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if questions_data is not None:
+            # Replace the question set wholesale
+            instance.questions.all().delete()
+            for q_data in questions_data:
+                choices_data = q_data.pop('choices')
+                question = Question.objects.create(quiz=instance, **q_data)
+                for c_data in choices_data:
+                    Choice.objects.create(question=question, **c_data)
+        return instance
+
 class QuizAttemptSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuizAttempt
@@ -199,7 +228,8 @@ class JobApplicationSerializer(serializers.ModelSerializer):
             'applicant_location', 'applicant_experience', 'applicant_education', 'applicant_skills',
             'quiz_score', 'applied_at', 'status'
         ]
-        read_only_fields = ['applicant', 'applied_at']
+        # quiz_score is derived server-side from QuizAttempt; status is employer-only (enforced in the view)
+        read_only_fields = ['applicant', 'applied_at', 'quiz_score']
 
     def get_applicant_name(self, obj):
         return obj.applicant.resume.full_name if hasattr(obj.applicant, 'resume') else obj.applicant.username
