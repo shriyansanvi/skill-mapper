@@ -119,8 +119,11 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),   # Shortened from 1 day for security
+    # Short-lived access token; the frontend silently swaps the refresh token
+    # for a new one, and rotation slides the 7-day window for active users.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': True,
 }
 
 # CORS — restrict to known origins in production

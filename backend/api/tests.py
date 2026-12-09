@@ -169,3 +169,21 @@ class ThrottleTests(APITestCase):
         codes = [self.client.post('/api/generate-bio/', {'text': 'i weave'}).status_code for _ in range(21)]
         self.assertEqual(codes[:20], [200] * 20)
         self.assertEqual(codes[20], 429)
+
+
+class TokenRefreshTests(APITestCase):
+    def test_refresh_keeps_claims_and_rotates(self):
+        make_employer('boss')
+        login = self.client.post('/api/token/', {'username': 'boss', 'password': 'pw-Str0ng!x'})
+        self.assertEqual(login.status_code, 200)
+        self.assertIn('refresh', login.data)
+
+        res = self.client.post('/api/token/refresh/', {'refresh': login.data['refresh']})
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('refresh', res.data)  # rotated
+
+        from rest_framework_simplejwt.tokens import AccessToken
+        self.assertTrue(AccessToken(res.data['access'])['is_employer'])
+
+    def test_bad_refresh_token_rejected(self):
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': 'nope'}).status_code, 401)
