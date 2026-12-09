@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth, api, apiErrorMessage } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api, apiErrorMessage } from '../api.js';
 import { 
   Button, Box, Typography, Alert, CircularProgress, Chip, TextField, 
   Grid, Card, CardMedia, CardContent, Avatar, Divider, Paper, Stack, Container
@@ -80,6 +81,8 @@ function WomanDashboard() {
   };
 
   useEffect(() => {
+    // Loads the profile once a token is available; fetchData sets a loading flag first, which is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (token) fetchData();
   }, [token]);
 

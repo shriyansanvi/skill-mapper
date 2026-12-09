@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
 import {
   AppBar, Toolbar, Typography, Button, Container, Box, Stack,
   IconButton, Drawer, List, ListItem, ListItemButton, ListItemText, Divider

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../context/AuthContext.jsx';
+import { api } from '../api.js';
 import { Typography, Container, Button, Box, Card, CardContent, Chip, CircularProgress, Alert } from '@mui/material';
 import { Link } from 'react-router-dom';
 import Slider from "react-slick";

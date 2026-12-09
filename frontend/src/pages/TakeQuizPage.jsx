@@ -4,7 +4,8 @@ import {
   Container, Typography, Box, Button, Card, CardContent, Radio, 
   RadioGroup, FormControlLabel, FormControl, CircularProgress, Alert, Paper, Divider 
 } from '@mui/material';
-import { useAuth, api } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api } from '../api.js';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 

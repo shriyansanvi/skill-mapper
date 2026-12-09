@@ -4,7 +4,8 @@ import {
   Grid, Card, CardContent, Chip, Tabs, Tab, MenuItem, Container, Avatar, Divider, Paper, Snackbar,
   Dialog, DialogTitle, DialogContent, DialogActions, Stack 
 } from '@mui/material';
-import { useAuth, api, apiErrorMessage } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api, apiErrorMessage } from '../api.js';
 import WorkIcon from '@mui/icons-material/Work';
 import PersonIcon from '@mui/icons-material/Person';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
@@ -101,6 +102,8 @@ function EmployerDashboard() {
   };
 
   useEffect(() => {
+    // Loads the active tab's data; clearing the error and the loaders' loading flags are intended here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setError('');
     if (token) {
         if (tabValue === 0) fetchMyJobs();
@@ -155,7 +158,7 @@ function EmployerDashboard() {
       `/api/jobs/${quizJobTarget.id}/generate-quiz/`,
       { topic: quizTopic, num_questions: 5 }
     )
-    .then((res) => {
+    .then(() => {
       setQuizGenerating(false);
       setJobsWithQuiz(prev => ({ ...prev, [quizJobTarget.id]: true }));
       setSnackbarOpen(true);

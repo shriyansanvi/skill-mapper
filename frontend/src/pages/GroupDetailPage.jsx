@@ -4,7 +4,8 @@ import {
   Button, Chip, Stack, Divider, Avatar, Snackbar
 } from '@mui/material';
 import { useParams, Link } from 'react-router-dom';
-import { api, useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api } from '../api.js';
 import Diversity3RoundedIcon from '@mui/icons-material/Diversity3Rounded';
 import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';

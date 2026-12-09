@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { api } from '../context/AuthContext.jsx';
+import { api } from '../api.js';
 import { 
   Container, Typography, Box, Grid, Card, CardContent, Chip, 
   Button, CircularProgress, Alert, Tab, Tabs, Paper, Stack, Divider, 

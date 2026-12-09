@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Typography, Container, Box, CircularProgress, Alert, Paper, Button, Chip } from '@mui/material';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import WorkIcon from '@mui/icons-material/Work';
-import { useAuth, api } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api } from '../api.js';
 
 
 const getJobTypeColor = (jobType) => {
@@ -17,7 +18,6 @@ const getJobTypeColor = (jobType) => {
 function JobDetailPage() {
   const { jobId } = useParams();
   const { token, isEmployer } = useAuth();
-  const navigate = useNavigate();
   
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);

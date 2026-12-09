@@ -4,7 +4,8 @@ import {
   Box, CircularProgress, Alert, Chip 
 } from '@mui/material';
 import { Link } from 'react-router-dom';
-import { useAuth, api } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/useAuth.js';
+import { api } from '../api.js';
 import QuizIcon from '@mui/icons-material/Quiz';
 
 

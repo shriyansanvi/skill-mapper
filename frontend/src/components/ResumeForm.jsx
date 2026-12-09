@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { api, apiErrorMessage } from '../context/AuthContext.jsx';
+import { api, apiErrorMessage } from '../api.js';
 import { 
   Button, TextField, Box, Typography, Alert, CircularProgress, 
   Autocomplete, Chip, Stepper, Step, StepLabel, Paper, Grid 
