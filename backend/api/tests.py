@@ -163,6 +163,9 @@ class ThrottleTests(APITestCase):
         cache.clear()
         self.client.force_authenticate(make_worker('t'))
 
+    def tearDown(self):
+        cache.clear()
+
     @mock.patch('api.views.get_gemini_model')
     def test_bio_endpoint_is_rate_limited(self, get_model):
         get_model.return_value.generate_content.return_value.text = 'A bio.'
@@ -222,3 +225,34 @@ class PaginationTests(APITestCase):
         self.client.force_authenticate(self.emp)
         self.assertEqual(self.client.get('/api/applications/').data['count'], 3)
         self.assertIn('results', self.client.get('/api/search/').data)
+
+
+class AuthThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()  # don't leak throttle counters into other tests
+
+    def test_login_is_rate_limited_by_ip(self):
+        codes = [self.client.post('/api/token/', {'username': 'x', 'password': 'wrong'}).status_code for _ in range(11)]
+        self.assertEqual(codes[:10], [401] * 10)
+        self.assertEqual(codes[10], 429)
+
+    def test_spoofed_forwarded_header_does_not_bypass_limit(self):
+        for i in range(10):
+            self.client.post('/api/token/', {'username': 'x', 'password': 'wrong'}, HTTP_X_FORWARDED_FOR=f'1.2.3.{i}')
+        res = self.client.post('/api/token/', {'username': 'x', 'password': 'wrong'}, HTTP_X_FORWARDED_FOR='9.9.9.9')
+        self.assertEqual(res.status_code, 429)
+
+    def test_registration_is_rate_limited(self):
+        codes = [self.client.post('/api/register/', {'username': f'u{i}', 'password': 'Str0ng-Pass-9x'}).status_code
+                 for i in range(11)]
+        self.assertEqual(codes[:10], [201] * 10)
+        self.assertEqual(codes[10], 429)
+
+    def test_refresh_is_not_throttled(self):
+        make_employer('rf')
+        refresh = self.client.post('/api/token/', {'username': 'rf', 'password': 'pw-Str0ng!x'}).data['refresh']
+        codes = {self.client.post('/api/token/refresh/', {'refresh': refresh}).status_code for _ in range(15)}
+        self.assertEqual(codes, {200})

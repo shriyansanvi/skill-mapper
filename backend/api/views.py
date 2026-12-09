@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 class CreateUserView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'register'
 
     def post(self, request):
         serializer = UserSerializer(data=request.data)
@@ -57,6 +59,10 @@ class CreateUserView(APIView):
 
 class MyTokenObtainPairView(TokenObtainPairView):
     serializer_class = MyTokenObtainPairSerializer
+    # Slows password guessing. Token *refresh* is deliberately not throttled
+    # because the frontend calls it automatically.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
 
 # --- AI Feature ---

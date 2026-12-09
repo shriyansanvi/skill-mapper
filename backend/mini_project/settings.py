@@ -116,7 +116,14 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'ai_bio': config('THROTTLE_AI_BIO', default='20/day'),
         'ai_quiz': config('THROTTLE_AI_QUIZ', default='10/day'),
+        'login': config('THROTTLE_LOGIN', default='10/min'),
+        'register': config('THROTTLE_REGISTER', default='10/hour'),
     },
+    # Number of reverse proxies in front of Django. With 0, throttles key on the
+    # real socket address; trusting X-Forwarded-For when there is no proxy would
+    # let a client dodge limits by spoofing it. Set to 1 behind a single proxy
+    # (Render, Railway, nginx...), otherwise every user shares the proxy's IP.
+    'NUM_PROXIES': config('NUM_PROXIES', default=0, cast=int),
 }
 
 SIMPLE_JWT = {
