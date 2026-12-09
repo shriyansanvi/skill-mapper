@@ -121,7 +121,7 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     # Short-lived access token; the frontend silently swaps the refresh token
     # for a new one, and rotation slides the 7-day window for active users.
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'ACCESS_TOKEN_LIFETIME': timedelta(seconds=config('JWT_ACCESS_SECONDS', default=1800, cast=int)),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
 }

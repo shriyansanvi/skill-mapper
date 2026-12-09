@@ -111,7 +111,9 @@ export const AuthProvider = ({ children }) => {
     if (!token) return;
     let exp;
     try { ({ exp } = jwtDecode(token)); } catch { clearSession(); setToken(null); return; }
-    const msUntilRefresh = Math.max(exp * 1000 - Date.now() - 60_000, 0);
+    // Refresh 60s early, or at the halfway point for very short-lived tokens
+    const remaining = Math.max(exp * 1000 - Date.now(), 0);
+    const msUntilRefresh = remaining - Math.min(60_000, remaining / 2);
     const timer = setTimeout(refreshAccessToken, msUntilRefresh);
     return () => clearTimeout(timer);
   }, [token]);
