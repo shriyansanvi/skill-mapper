@@ -85,9 +85,9 @@ function Homepage() {
 
   useEffect(() => {
     // Fetch Jobs
-    api.get(`/api/jobs/`)
+    api.get(`/api/jobs/`, { params: { page_size: 3 } })
       .then(response => {
-        setJobs(response.data);
+        setJobs(response.data.results);
         setJobsLoading(false);
       })
       .catch(error => {

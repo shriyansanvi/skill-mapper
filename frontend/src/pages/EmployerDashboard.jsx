@@ -45,14 +45,20 @@ function EmployerDashboard() {
   const [jobsWithQuiz, setJobsWithQuiz] = useState({}); // { jobId: true } once a quiz exists
   
   const [searchTerm, setSearchTerm] = useState('');
+  const [candidateSkill, setCandidateSkill] = useState('');
+  const [candidatesPage, setCandidatesPage] = useState(1);
+  const [candidatesMore, setCandidatesMore] = useState(false);
+  const [applicationsPage, setApplicationsPage] = useState(1);
+  const [applicationsMore, setApplicationsMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [jobForm, setJobForm] = useState({
     title: '', company_name: '', location: '', job_type: 'Full-time', description: ''
   });
 
   const fetchMyJobs = () => {
-    api.get(`/api/jobs/?mine=true`)
+    api.get(`/api/jobs/`, { params: { mine: true, page_size: 100 } })
       .then(res => {
-        setMyJobs(res.data);
+        setMyJobs(res.data.results);
         // Check which of these jobs already have a quiz attached
         api.get(`/api/quizzes/`)
           .then(quizRes => {
@@ -67,21 +73,31 @@ function EmployerDashboard() {
       .catch(err => console.error(err));
   };
 
-  const fetchCandidates = (skill = '') => {
-    setLoading(true);
-    let url = `/api/search/`;
-    if (skill) url += `?skill=${skill}`;
+  // Candidates and applications are paginated: page 1 replaces the list, later pages append.
+  const fetchCandidates = (skill = '', page = 1) => {
+    if (page === 1) setLoading(true); else setLoadingMore(true);
     setError('');
-    api.get(url)
-      .then(res => { setCandidates(res.data); setLoading(false); })
-      .catch(err => { console.error(err); setError(apiErrorMessage(err, 'Failed to load candidates.')); setLoading(false); });
+    setCandidateSkill(skill);
+    api.get(`/api/search/`, { params: { skill: skill || undefined, page } })
+      .then(res => {
+        setCandidates(prev => (page === 1 ? res.data.results : [...prev, ...res.data.results]));
+        setCandidatesMore(!!res.data.next);
+        setCandidatesPage(page);
+      })
+      .catch(err => { console.error(err); setError(apiErrorMessage(err, 'Failed to load candidates.')); })
+      .finally(() => { setLoading(false); setLoadingMore(false); });
   };
 
-  const fetchApplications = () => {
-    setLoading(true);
-    api.get(`/api/applications/`)
-      .then(res => { setApplications(res.data); setLoading(false); })
-      .catch(err => { console.error(err); setLoading(false); });
+  const fetchApplications = (page = 1) => {
+    if (page === 1) setLoading(true); else setLoadingMore(true);
+    api.get(`/api/applications/`, { params: { page } })
+      .then(res => {
+        setApplications(prev => (page === 1 ? res.data.results : [...prev, ...res.data.results]));
+        setApplicationsMore(!!res.data.next);
+        setApplicationsPage(page);
+      })
+      .catch(err => console.error(err))
+      .finally(() => { setLoading(false); setLoadingMore(false); });
   };
 
   useEffect(() => {
@@ -294,6 +310,13 @@ function EmployerDashboard() {
               </Grid>
             </Paper>
           ))}
+          {applicationsMore && (
+            <Box sx={{ textAlign: 'center', mb: 2 }}>
+              <Button variant="outlined" disabled={loadingMore} onClick={() => fetchApplications(applicationsPage + 1)}>
+                {loadingMore ? 'Loading…' : 'Load more applications'}
+              </Button>
+            </Box>
+          )}
         </Box>
       )}
 
@@ -386,6 +409,13 @@ function EmployerDashboard() {
                   </Button>
                 </Card>
               ))}
+              {candidatesMore && (
+                <Box sx={{ textAlign: 'center' }}>
+                  <Button variant="outlined" disabled={loadingMore} onClick={() => fetchCandidates(candidateSkill, candidatesPage + 1)}>
+                    {loadingMore ? 'Loading…' : 'Load more candidates'}
+                  </Button>
+                </Box>
+              )}
             </Stack>
           )}
         </Box>

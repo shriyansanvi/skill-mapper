@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { api } from '../context/AuthContext.jsx';
 import { 
   Container, Typography, Box, Grid, Card, CardContent, Chip, 
@@ -33,35 +33,55 @@ function ExplorePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [jobsCount, setJobsCount] = useState(0);
+  const [jobsPage, setJobsPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Groups are a small list — fetched once and filtered in the browser.
+  useEffect(() => {
+    api.get(`/api/groups/`)
+      .then(res => setGroups(res.data))
+      .catch(err => { console.error("Fetch error", err); setError("Failed to load data."); });
+  }, []);
+
+  // Jobs are paginated and searched on the server. Debounced so we don't fire a
+  // request per keystroke; the counter drops responses from outdated searches.
+  const requestId = useRef(0);
+  const fetchJobs = useCallback(async (page, term) => {
+    const id = ++requestId.current;
+    try {
+      const { data } = await api.get(`/api/jobs/`, { params: { page, search: term || undefined } });
+      if (id !== requestId.current) return;
+      setJobs(prev => (page === 1 ? data.results : [...prev, ...data.results]));
+      setJobsCount(data.count);
+      setHasMore(!!data.next);
+      setJobsPage(page);
+      setError('');
+    } catch (err) {
+      if (id !== requestId.current) return;
+      console.error("Fetch error", err);
+      setError("Failed to load data.");
+    } finally {
+      if (id === requestId.current) { setLoading(false); setLoadingMore(false); }
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const [jobRes, groupRes] = await Promise.all([
-          api.get(`/api/jobs/`),
-          api.get(`/api/groups/`)
-        ]);
-        setJobs(jobRes.data);
-        setGroups(groupRes.data);
-        setLoading(false);
-      } catch (err) {
-        console.error("Fetch error", err);
-        setError("Failed to load data.");
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+    const timer = setTimeout(() => fetchJobs(1, searchTerm.trim()), searchTerm ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [searchTerm, fetchJobs]);
+
+  const loadMoreJobs = () => {
+    setLoadingMore(true);
+    fetchJobs(jobsPage + 1, searchTerm.trim());
+  };
 
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
   };
 
-  const filteredJobs = jobs.filter(job => 
-    job.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    job.location.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredJobs = jobs; // already filtered by the server
 
   const filteredGroups = groups.filter(group => 
     group.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -103,7 +123,7 @@ function ExplorePage() {
         
         <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 5 }}>
           <Tabs value={tabValue} onChange={handleTabChange} textColor="primary" indicatorColor="primary">
-            <Tab label={`Jobs (${filteredJobs.length})`} sx={{ fontWeight: 'bold' }} />
+            <Tab label={`Jobs (${jobsCount})`} sx={{ fontWeight: 'bold' }} />
             <Tab label={`Self-Help Groups (${filteredGroups.length})`} sx={{ fontWeight: 'bold' }} />
           </Tabs>
         </Box>
@@ -157,6 +177,13 @@ function ExplorePage() {
                     </Card>
                   </Grid>
                 ))}
+                {hasMore && (
+                  <Grid size={{ xs: 12 }} sx={{ textAlign: 'center' }}>
+                    <Button variant="outlined" onClick={loadMoreJobs} disabled={loadingMore}>
+                      {loadingMore ? 'Loading…' : 'Load more jobs'}
+                    </Button>
+                  </Grid>
+                )}
               </Grid>
             )}
 

@@ -5,6 +5,7 @@ from decouple import config
 import google.generativeai as genai
 from django.contrib.auth.models import User
 from django.db import transaction, IntegrityError
+from django.db.models import Q
 
 from rest_framework import viewsets, status, generics, views, serializers
 from rest_framework.views import APIView
@@ -28,6 +29,7 @@ from .serializers import (
     QuizSerializer, QuizCreateSerializer, JobApplicationSerializer,
     ResumeSearchSerializer
 )
+from .pagination import StandardPagination
 from .permissions import IsOwnerOrReadOnly, IsEmployer, IsWorker, IsCreatorOrReadOnly, IsVerifiedEmployer, is_employer
 
 
@@ -124,6 +126,7 @@ class ResumeViewSet(viewsets.ModelViewSet):
 class ResumeSearchView(generics.ListAPIView):
     serializer_class = ResumeSearchSerializer
     permission_classes = [IsAuthenticated, IsEmployer, IsVerifiedEmployer]
+    pagination_class = StandardPagination
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -135,7 +138,7 @@ class ResumeSearchView(generics.ListAPIView):
         return context
 
     def get_queryset(self):
-        queryset = Resume.objects.select_related('user').prefetch_related('skills').all()
+        queryset = Resume.objects.select_related('user').prefetch_related('skills').order_by('-created_at', '-id')
         skill_name = self.request.query_params.get('skill', None)
         if skill_name:
             queryset = queryset.filter(skills__name__icontains=skill_name).distinct()
@@ -255,6 +258,7 @@ class PortfolioImageViewSet(viewsets.ModelViewSet):
 
 class JobPostingViewSet(viewsets.ModelViewSet):
     serializer_class = JobPostingSerializer
+    pagination_class = StandardPagination
     owner_field = 'posted_by'
 
     def get_permissions(self):
@@ -265,7 +269,12 @@ class JobPostingViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = JobPosting.objects.prefetch_related('required_skills').all()
         if self.request.query_params.get('mine') == 'true' and self.request.user.is_authenticated:
-            return queryset.filter(posted_by=self.request.user)
+            queryset = queryset.filter(posted_by=self.request.user)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search) | Q(location__icontains=search) | Q(company_name__icontains=search)
+            )
         return queryset
 
     def perform_create(self, serializer):
@@ -279,12 +288,15 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
     """
     serializer_class = JobApplicationSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         user = self.request.user
         if is_employer(user):
-            return JobApplication.objects.select_related('job', 'applicant__resume').filter(job__posted_by=user)
-        return JobApplication.objects.select_related('job').filter(applicant=user)
+            qs = JobApplication.objects.select_related('job', 'applicant__resume').filter(job__posted_by=user)
+        else:
+            qs = JobApplication.objects.select_related('job').filter(applicant=user)
+        return qs.order_by('-applied_at', '-id')
 
     def perform_create(self, serializer):
         user = self.request.user

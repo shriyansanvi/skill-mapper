@@ -187,3 +187,38 @@ class TokenRefreshTests(APITestCase):
 
     def test_bad_refresh_token_rejected(self):
         self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': 'nope'}).status_code, 401)
+
+
+class PaginationTests(APITestCase):
+    def setUp(self):
+        self.emp = make_employer('pg')
+        for i in range(25):
+            JobPosting.objects.create(title=f'Job {i}', company_name='Co', location='Pune' if i < 3 else 'Delhi',
+                                      job_type='Full-time', posted_by=self.emp)
+
+    def test_jobs_are_paginated(self):
+        res = self.client.get('/api/jobs/')
+        self.assertEqual(res.data['count'], 25)
+        self.assertEqual(len(res.data['results']), 20)
+        self.assertIsNotNone(res.data['next'])
+        self.assertEqual(len(self.client.get('/api/jobs/?page=2').data['results']), 5)
+
+    def test_page_size_is_capped(self):
+        self.assertEqual(len(self.client.get('/api/jobs/?page_size=1000').data['results']), 25)
+        self.assertEqual(len(self.client.get('/api/jobs/?page_size=5').data['results']), 5)
+
+    def test_job_search_filters_server_side(self):
+        res = self.client.get('/api/jobs/?search=pune')
+        self.assertEqual(res.data['count'], 3)
+
+    def test_mine_filter_still_works_with_search(self):
+        self.client.force_authenticate(self.emp)
+        self.assertEqual(self.client.get('/api/jobs/?mine=true&search=Job 1').data['count'], 11)  # Job 1, 10-19
+
+    def test_applications_and_search_are_paginated(self):
+        worker = make_worker('pw')
+        for job in JobPosting.objects.all()[:3]:
+            JobApplication.objects.create(job=job, applicant=worker)
+        self.client.force_authenticate(self.emp)
+        self.assertEqual(self.client.get('/api/applications/').data['count'], 3)
+        self.assertIn('results', self.client.get('/api/search/').data)
